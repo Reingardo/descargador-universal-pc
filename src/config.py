@@ -51,6 +51,8 @@ class AppConfig:
             "tiktok_watermark": False,
             "default_quality": "1080p",
             "default_container": "mp4",
+            "language": "es",
+            "theme": "cosmic_crimson",
         }
 
     def load(self) -> None:

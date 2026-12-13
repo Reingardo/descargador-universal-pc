@@ -165,6 +165,19 @@ def test_engines_installed():
     assert statuses["FFmpeg"].installed is True
 
 
+def test_i18n_and_themes():
+    from src.i18n import LANGUAGES, tr
+    from src.ui.theme import THEMES, build_qss
+
+    assert {"es", "en", "pt", "fr", "de", "it"}.issubset(set(LANGUAGES.keys()))
+    assert tr("en", "download_all") == "Download all"
+    assert tr("es", "download_all") == "Descargar todo"
+    assert len(THEMES) >= 6
+    for tid in THEMES:
+        qss = build_qss(tid)
+        assert "QMainWindow" in qss
+
+
 def test_pyside6_mainwindow_smoke():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
@@ -173,5 +186,10 @@ def test_pyside6_mainwindow_smoke():
     app = QApplication.instance() or QApplication([])
     win = MainWindow()
     assert "Descargador Universal PC" in win.windowTitle()
+    win.apply_theme("ocean_cyan")
+    win.apply_language("en")
+    assert win.download_btn.text() == "Download all"
+    win.apply_language("es")
+    win.apply_theme("cosmic_crimson")
     win.close()
     app.processEvents()

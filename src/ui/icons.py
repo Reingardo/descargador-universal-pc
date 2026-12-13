@@ -11,6 +11,7 @@ from PySide6.QtSvg import QSvgRenderer
 _BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
 _ASSETS_DIR = _BASE_DIR / "assets"
 APP_LOGO_PATH = _ASSETS_DIR / "app_logo.png"
+APP_LOGO_ICO_PATH = _ASSETS_DIR / "app_logo.ico"
 
 
 def get_app_logo_pixmap(size: int = 48) -> QPixmap:
@@ -22,6 +23,8 @@ def get_app_logo_pixmap(size: int = 48) -> QPixmap:
 
 
 def get_app_logo_icon() -> QIcon:
+    if APP_LOGO_ICO_PATH.exists():
+        return QIcon(str(APP_LOGO_ICO_PATH))
     if APP_LOGO_PATH.exists():
         return QIcon(str(APP_LOGO_PATH))
     return svg_to_icon(APP_LOGO_SVG, 64)
@@ -152,5 +155,12 @@ FOLDER_SVG = """
 EXTERNAL_SVG = """
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <path d="M14 5h5v5M10 14L19 5M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+GEAR_SVG = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="3.2" fill="none" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """

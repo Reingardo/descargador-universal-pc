@@ -35,6 +35,7 @@ from src.core.cookies import detect_installed_browsers
 from src.core.detector import detect_url, extract_urls_from_text
 from src.core.engines import get_ffmpeg_status, get_ytdlp_version
 from src.core.history import HistoryManager
+from src.i18n import tr
 from src.models import AnalysisResult, DownloadOptions, MediaType, Platform
 from src.ui.audio_sub_dialog import AudioSubtitlesDialog
 from src.ui.history_panel import HistoryPanel
@@ -42,6 +43,7 @@ from src.ui.icons import (
     CLEAN_SVG,
     EXTERNAL_SVG,
     FOLDER_SVG,
+    GEAR_SVG,
     HEADPHONES_SVG,
     HISTORY_SVG,
     PASTE_SVG,
@@ -52,8 +54,10 @@ from src.ui.icons import (
     svg_to_icon,
 )
 from src.ui.login_dialog import DeepBrowserScanDialog, LoginDialog
+from src.ui.preferences_dialog import PreferencesDialog
 from src.ui.queue_panel import QueuePanel
 from src.ui.settings_panel import SettingsPanel
+from src.ui.theme import build_qss, get_theme
 
 
 PLATFORM_PRESETS = {
@@ -128,31 +132,36 @@ _PLATFORM_ENUM_TO_KEY = {
 
 
 class AmbientBackgroundWidget(QWidget):
-    """Paints the subtle cosmic dark navy background with cyan/purple/magenta edge glows."""
+    """Paints the themed background with radial ambient edge glows."""
+
+    def __init__(self, theme_id: str = "cosmic_crimson", parent=None) -> None:
+        super().__init__(parent)
+        self._palette = get_theme(theme_id)
+
+    def set_theme(self, theme_id: str) -> None:
+        self._palette = get_theme(theme_id)
+        self.update()
 
     def paintEvent(self, event) -> None:
+        p = self._palette
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#080B13"))
+        base = QColor(p.bg_base)
+        painter.fillRect(self.rect(), base)
         w, h = self.width(), self.height()
 
-        # Left cyan/teal ambient glow
         g_left = QRadialGradient(w * 0.04, h * 0.45, max(w, h) * 0.42)
-        g_left.setColorAt(0.0, QColor(14, 165, 233, 45))
-        g_left.setColorAt(0.5, QColor(59, 130, 246, 18))
-        g_left.setColorAt(1.0, QColor(8, 11, 19, 0))
+        g_left.setColorAt(0.0, QColor(*p.glow_left))
+        g_left.setColorAt(1.0, QColor(base.red(), base.green(), base.blue(), 0))
         painter.fillRect(self.rect(), g_left)
 
-        # Right violet/magenta ambient glow
         g_right = QRadialGradient(w * 0.96, h * 0.36, max(w, h) * 0.44)
-        g_right.setColorAt(0.0, QColor(168, 85, 247, 52))
-        g_right.setColorAt(0.45, QColor(244, 63, 94, 22))
-        g_right.setColorAt(1.0, QColor(8, 11, 19, 0))
+        g_right.setColorAt(0.0, QColor(*p.glow_right))
+        g_right.setColorAt(1.0, QColor(base.red(), base.green(), base.blue(), 0))
         painter.fillRect(self.rect(), g_right)
 
-        # Bottom-right subtle crimson glow
         g_bot = QRadialGradient(w * 0.85, h * 0.95, max(w, h) * 0.35)
-        g_bot.setColorAt(0.0, QColor(225, 29, 72, 34))
-        g_bot.setColorAt(1.0, QColor(8, 11, 19, 0))
+        g_bot.setColorAt(0.0, QColor(*p.glow_bottom))
+        g_bot.setColorAt(1.0, QColor(base.red(), base.green(), base.blue(), 0))
         painter.fillRect(self.rect(), g_bot)
         painter.end()
 
@@ -164,9 +173,7 @@ class UrlBoxWithOverlays(QFrame):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setStyleSheet(
-            "UrlBoxWithOverlays { background-color: #0B0E17; border: 1px solid #242C42; border-radius: 12px; }"
-        )
+        self.setObjectName("UrlBox")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 8, 10, 8)
         layout.setSpacing(4)
@@ -255,15 +262,17 @@ class MainWindow(QMainWindow):
         self._last_analyzed_text: str = ""
         self._active_platform: str = "YouTube"
         self._auto_download_after_analyze: bool = False
+        self._lang: str = self.config.get("language", "es")
+        self._theme_id: str = self.config.get("theme", "cosmic_crimson")
 
         self.setWindowTitle(f"{APP_NAME} v{__version__}")
         self.setWindowIcon(get_app_logo_icon())
         self.resize(1120, 790)
         self.setMinimumSize(960, 680)
 
-        root = AmbientBackgroundWidget()
-        self.setCentralWidget(root)
-        main_layout = QVBoxLayout(root)
+        self.root_bg = AmbientBackgroundWidget(self._theme_id)
+        self.setCentralWidget(self.root_bg)
+        main_layout = QVBoxLayout(self.root_bg)
         main_layout.setContentsMargins(20, 16, 20, 16)
         main_layout.setSpacing(12)
 
@@ -284,7 +293,7 @@ class MainWindow(QMainWindow):
 
         self._select_platform("YouTube")
         self._switch_subtab(0)
-        self._refresh_audio_sub_summary()
+        self.apply_language(self._lang)
 
     # ------------------------------------------------------------------
     # Top Header Card
@@ -303,12 +312,12 @@ class MainWindow(QMainWindow):
 
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
-        t = QLabel("Descargador Universal")
-        t.setObjectName("AppTitle")
-        s = QLabel("Videos, reels, historias, fotos, álbumes, listas y anuncios — todo desde un solo panel")
-        s.setObjectName("AppSubtitle")
-        title_col.addWidget(t)
-        title_col.addWidget(s)
+        self.app_title_lbl = QLabel("Descargador Universal")
+        self.app_title_lbl.setObjectName("AppTitle")
+        self.app_subtitle_lbl = QLabel("Videos, reels, historias, fotos, álbumes, listas y anuncios — todo desde un solo panel")
+        self.app_subtitle_lbl.setObjectName("AppSubtitle")
+        title_col.addWidget(self.app_title_lbl)
+        title_col.addWidget(self.app_subtitle_lbl)
         row.addLayout(title_col, 1)
 
         right_col = QVBoxLayout()
@@ -324,29 +333,37 @@ class MainWindow(QMainWindow):
         self.ytdlp_pill.setObjectName("VersionPill")
         pills_row.addWidget(self.ytdlp_pill)
 
-        ff_st = get_ffmpeg_status()
-        self.ffmpeg_pill = QLabel("FFmpeg listo" if ff_st.installed else "FFmpeg no encontrado")
-        self.ffmpeg_pill.setObjectName("StatusGreenPill" if ff_st.installed else "StatusWarnPill")
+        self._ffmpeg_ok = get_ffmpeg_status().installed
+        self.ffmpeg_pill = QLabel("FFmpeg listo" if self._ffmpeg_ok else "FFmpeg no encontrado")
+        self.ffmpeg_pill.setObjectName("StatusGreenPill" if self._ffmpeg_ok else "StatusWarnPill")
         pills_row.addWidget(self.ffmpeg_pill)
         right_col.addLayout(pills_row)
 
-        # Bottom action buttons: Historial + Actualizar motores
+        # Bottom action buttons: Gear + Historial + Actualizar motores
         btns_row = QHBoxLayout()
         btns_row.setSpacing(8)
         btns_row.addStretch()
 
-        hist_btn = QPushButton(" Historial")
-        hist_btn.setIcon(svg_to_icon(HISTORY_SVG, 16))
-        hist_btn.setIconSize(QSize(16, 16))
-        hist_btn.clicked.connect(self._open_history_dialog)
-        btns_row.addWidget(hist_btn)
+        self.gear_btn = QPushButton()
+        self.gear_btn.setObjectName("GearBtn")
+        self.gear_btn.setIcon(svg_to_icon(GEAR_SVG, 18))
+        self.gear_btn.setIconSize(QSize(18, 18))
+        self.gear_btn.setFixedWidth(38)
+        self.gear_btn.clicked.connect(self._open_preferences_dialog)
+        btns_row.addWidget(self.gear_btn)
 
-        upd_btn = QPushButton(" Actualizar motores")
-        upd_btn.setObjectName("PrimaryBtn")
-        upd_btn.setIcon(svg_to_icon(REFRESH_SVG, 15))
-        upd_btn.setIconSize(QSize(15, 15))
-        upd_btn.clicked.connect(self._open_engines_tab)
-        btns_row.addWidget(upd_btn)
+        self.hist_btn = QPushButton(" Historial")
+        self.hist_btn.setIcon(svg_to_icon(HISTORY_SVG, 16))
+        self.hist_btn.setIconSize(QSize(16, 16))
+        self.hist_btn.clicked.connect(self._open_history_dialog)
+        btns_row.addWidget(self.hist_btn)
+
+        self.upd_btn = QPushButton(" Actualizar motores")
+        self.upd_btn.setObjectName("PrimaryBtn")
+        self.upd_btn.setIcon(svg_to_icon(REFRESH_SVG, 15))
+        self.upd_btn.setIconSize(QSize(15, 15))
+        self.upd_btn.clicked.connect(self._open_engines_tab)
+        btns_row.addWidget(self.upd_btn)
         right_col.addLayout(btns_row)
 
         row.addLayout(right_col)
@@ -434,12 +451,12 @@ class MainWindow(QMainWindow):
 
         # Enlaces label
         lbl_row = QHBoxLayout()
-        l1 = QLabel("Enlaces")
-        l1.setObjectName("FieldLabel")
-        l2 = QLabel("(uno por línea — se detecta la red automáticamente)")
-        l2.setObjectName("FieldHint")
-        lbl_row.addWidget(l1)
-        lbl_row.addWidget(l2)
+        self.links_title_lbl = QLabel("Enlaces")
+        self.links_title_lbl.setObjectName("FieldLabel")
+        self.links_hint_lbl = QLabel("(uno por línea — se detecta la red automáticamente)")
+        self.links_hint_lbl.setObjectName("FieldHint")
+        lbl_row.addWidget(self.links_title_lbl)
+        lbl_row.addWidget(self.links_hint_lbl)
         lbl_row.addStretch()
         self.status_lbl = QLabel("")
         self.status_lbl.setStyleSheet("color: #38BDF8; font-size: 12px; font-weight: 600;")
@@ -455,25 +472,24 @@ class MainWindow(QMainWindow):
 
         # Inline analyzed items drawer (hidden until analysis produces items)
         self.results_container = QFrame()
-        self.results_container.setStyleSheet(
-            "QFrame { background-color: #0D111C; border: 1px solid #242C42; border-radius: 10px; }"
-        )
+        self.results_container.setObjectName("Card")
         rc_layout = QVBoxLayout(self.results_container)
         rc_layout.setContentsMargins(10, 8, 10, 8)
         rc_layout.setSpacing(6)
 
         rf_row = QHBoxLayout()
-        rf_row.addWidget(QLabel("Elementos detectados:"))
+        self.detected_lbl = QLabel("Elementos detectados:")
+        rf_row.addWidget(self.detected_lbl)
         self.type_filter_combo = QComboBox()
         self.type_filter_combo.addItems(["Todos", "video", "audio", "imagen", "documento", "iframe"])
         self.type_filter_combo.currentTextChanged.connect(self._render_results_table)
         rf_row.addWidget(self.type_filter_combo)
-        sel_all = QPushButton("Todo")
-        sel_all.clicked.connect(lambda: self._set_all_checked(True))
-        sel_none = QPushButton("Ninguno")
-        sel_none.clicked.connect(lambda: self._set_all_checked(False))
-        rf_row.addWidget(sel_all)
-        rf_row.addWidget(sel_none)
+        self.sel_all_btn = QPushButton("Todo")
+        self.sel_all_btn.clicked.connect(lambda: self._set_all_checked(True))
+        self.sel_none_btn = QPushButton("Ninguno")
+        self.sel_none_btn.clicked.connect(lambda: self._set_all_checked(False))
+        rf_row.addWidget(self.sel_all_btn)
+        rf_row.addWidget(self.sel_none_btn)
         rf_row.addStretch()
         rc_layout.addLayout(rf_row)
 
@@ -498,21 +514,21 @@ class MainWindow(QMainWindow):
 
         fmt_col = QVBoxLayout()
         fmt_col.setSpacing(4)
-        fl = QLabel("Formato")
-        fl.setObjectName("FieldLabel")
+        self.format_lbl = QLabel("Formato")
+        self.format_lbl.setObjectName("FieldLabel")
         self.format_combo = QComboBox()
         self.format_combo.setMinimumWidth(200)
-        fmt_col.addWidget(fl)
+        fmt_col.addWidget(self.format_lbl)
         fmt_col.addWidget(self.format_combo)
         fc_row.addLayout(fmt_col)
 
         qual_col = QVBoxLayout()
         qual_col.setSpacing(4)
-        ql = QLabel("Calidad")
-        ql.setObjectName("FieldLabel")
+        self.quality_lbl = QLabel("Calidad")
+        self.quality_lbl.setObjectName("FieldLabel")
         self.quality_combo = QComboBox()
         self.quality_combo.setMinimumWidth(200)
-        qual_col.addWidget(ql)
+        qual_col.addWidget(self.quality_lbl)
         qual_col.addWidget(self.quality_combo)
         fc_row.addLayout(qual_col)
         fc_row.addStretch()
@@ -556,9 +572,9 @@ class MainWindow(QMainWindow):
         # Carpeta de destino row
         dest_col = QVBoxLayout()
         dest_col.setSpacing(5)
-        dl = QLabel("Carpeta de destino")
-        dl.setObjectName("FieldLabel")
-        dest_col.addWidget(dl)
+        self.dest_lbl = QLabel("Carpeta de destino")
+        self.dest_lbl.setObjectName("FieldLabel")
+        dest_col.addWidget(self.dest_lbl)
 
         dest_row = QHBoxLayout()
         dest_row.setSpacing(8)
@@ -566,17 +582,17 @@ class MainWindow(QMainWindow):
         self.dest_path_edit.setReadOnly(True)
         dest_row.addWidget(self.dest_path_edit, 1)
 
-        change_dir_btn = QPushButton(" Cambiar")
-        change_dir_btn.setIcon(svg_to_icon(FOLDER_SVG, 16))
-        change_dir_btn.setIconSize(QSize(16, 16))
-        change_dir_btn.clicked.connect(self._pick_dest_dir)
-        dest_row.addWidget(change_dir_btn)
+        self.change_dir_btn = QPushButton(" Cambiar")
+        self.change_dir_btn.setIcon(svg_to_icon(FOLDER_SVG, 16))
+        self.change_dir_btn.setIconSize(QSize(16, 16))
+        self.change_dir_btn.clicked.connect(self._pick_dest_dir)
+        dest_row.addWidget(self.change_dir_btn)
 
-        open_dir_btn = QPushButton(" Abrir")
-        open_dir_btn.setIcon(svg_to_icon(EXTERNAL_SVG, 15))
-        open_dir_btn.setIconSize(QSize(15, 15))
-        open_dir_btn.clicked.connect(self._open_dest_dir)
-        dest_row.addWidget(open_dir_btn)
+        self.open_dir_btn = QPushButton(" Abrir")
+        self.open_dir_btn.setIcon(svg_to_icon(EXTERNAL_SVG, 15))
+        self.open_dir_btn.setIconSize(QSize(15, 15))
+        self.open_dir_btn.clicked.connect(self._open_dest_dir)
+        dest_row.addWidget(self.open_dir_btn)
         dest_col.addLayout(dest_row)
         layout.addLayout(dest_col)
 
@@ -585,10 +601,10 @@ class MainWindow(QMainWindow):
         # Bottom Action Footer
         footer = QHBoxLayout()
         footer.setSpacing(10)
-        hint = QLabel("Al pegar un enlace se analiza solo: elige qué historias, fotos o videos quieres, o descarga todo.")
-        hint.setObjectName("FieldHint")
-        hint.setWordWrap(True)
-        footer.addWidget(hint, 1)
+        self.footer_hint_lbl = QLabel("Al pegar un enlace se analiza solo: elige qué historias, fotos o videos quieres, o descarga todo.")
+        self.footer_hint_lbl.setObjectName("FieldHint")
+        self.footer_hint_lbl.setWordWrap(True)
+        footer.addWidget(self.footer_hint_lbl, 1)
 
         self.deep_scan_btn = QPushButton("Buscar a fondo")
         self.deep_scan_btn.setObjectName("AccentBtn")
@@ -655,14 +671,65 @@ class MainWindow(QMainWindow):
         preset = PLATFORM_PRESETS[self._active_platform]
         cookie_file = self.config.cookies_dir / f"{preset['domain']}.cookies.txt"
         if cookie_file.exists() and cookie_file.stat().st_size > 80:
-            self.account_pill_btn.setText("Cuenta conectada")
+            self.account_pill_btn.setText(tr(self._lang, "account_connected"))
         else:
             browsers = detect_installed_browsers()
             pref = self.config.get("browser_for_cookies", "auto")
             if pref != "none" and browsers:
-                self.account_pill_btn.setText(f"Sesión auto ({browsers[0].capitalize()})")
+                self.account_pill_btn.setText(tr(self._lang, "account_auto", browser=browsers[0].capitalize()))
             else:
-                self.account_pill_btn.setText("Sin cuenta conectada")
+                self.account_pill_btn.setText(tr(self._lang, "account_none"))
+
+    def _open_preferences_dialog(self) -> None:
+        dlg = PreferencesDialog(
+            config=self.config,
+            on_theme_changed=self.apply_theme,
+            on_language_changed=self.apply_language,
+            parent=self,
+        )
+        dlg.exec()
+
+    def apply_theme(self, theme_id: str) -> None:
+        self._theme_id = theme_id
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(build_qss(theme_id))
+        self.root_bg.set_theme(theme_id)
+
+    def apply_language(self, lang: str) -> None:
+        self._lang = lang
+        self.app_title_lbl.setText(tr(lang, "app_title"))
+        self.app_subtitle_lbl.setText(tr(lang, "app_subtitle"))
+        self.ffmpeg_pill.setText(tr(lang, "ffmpeg_ready") if self._ffmpeg_ok else tr(lang, "ffmpeg_missing"))
+        self.gear_btn.setToolTip(tr(lang, "gear_tooltip"))
+        self.hist_btn.setText(f" {tr(lang, 'history')}")
+        self.upd_btn.setText(f" {tr(lang, 'update_engines')}")
+        self.subtab_buttons[0].setText(tr(lang, "tab_download"))
+        self.subtab_buttons[1].setText(tr(lang, "tab_processes"))
+        self.subtab_buttons[2].setText(tr(lang, "tab_config"))
+        self.links_title_lbl.setText(tr(lang, "links_label"))
+        self.links_hint_lbl.setText(tr(lang, "links_hint"))
+        self.url_box.edit.setPlaceholderText(tr(lang, "links_placeholder"))
+        self.url_box.paste_btn.setText(f" {tr(lang, 'paste')}")
+        self.url_box.clear_btn.setText(f" {tr(lang, 'clear')}")
+        self.detected_lbl.setText(tr(lang, "detected_items"))
+        self.sel_all_btn.setText(tr(lang, "select_all"))
+        self.sel_none_btn.setText(tr(lang, "select_none"))
+        self.format_lbl.setText(tr(lang, "format"))
+        self.quality_lbl.setText(tr(lang, "quality"))
+        self.h264_check.setText(tr(lang, "h264_compat"))
+        self.thumb_check.setText(tr(lang, "save_thumb"))
+        self.meta_check.setText(tr(lang, "metadata"))
+        self.tiktok_wm_check.setText(tr(lang, "tiktok_wm"))
+        self.dest_lbl.setText(tr(lang, "dest_folder"))
+        self.change_dir_btn.setText(f" {tr(lang, 'change')}")
+        self.open_dir_btn.setText(f" {tr(lang, 'open')}")
+        self.footer_hint_lbl.setText(tr(lang, "footer_hint"))
+        self.deep_scan_btn.setText(tr(lang, "deep_scan"))
+        self.analyze_btn.setText(tr(lang, "analyze"))
+        self.download_btn.setText(tr(lang, "download_all"))
+        self._refresh_account_pill()
+        self._refresh_audio_sub_summary()
 
     def _switch_subtab(self, index: int) -> None:
         self.sub_stack.setCurrentIndex(index)
@@ -702,11 +769,13 @@ class MainWindow(QMainWindow):
         subs_on = self.config.get("embed_subtitles", False)
         sub_langs = ", ".join(self.config.get("subtitle_langs", ["es", "en"]))
 
-        audio_desc = "Original del video" if keep_orig else f"Idioma {lang}"
+        audio_desc = tr(self._lang, "audio_orig") if keep_orig else f"{tr(self._lang, 'audio_lang_prefix')} {lang}"
         if es_dub:
-            audio_desc += " + español si hay"
-        sub_desc = f"sí ({sub_langs})" if subs_on else "no"
-        self.audio_sub_btn.setText(f"   Audio y subtítulos    Audio: {audio_desc} · Subtítulos: {sub_desc}   ›")
+            audio_desc += f" {tr(self._lang, 'audio_es_dub')}"
+        sub_desc = f"{tr(self._lang, 'yes')} ({sub_langs})" if subs_on else tr(self._lang, "no")
+        self.audio_sub_btn.setText(
+            f"   {tr(self._lang, 'audio_subs')}    Audio: {audio_desc} · {tr(self._lang, 'subs_label')}: {sub_desc}   ›"
+        )
 
     # ------------------------------------------------------------------
     # Destination Folder
