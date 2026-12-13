@@ -15,6 +15,17 @@
   <img src="https://img.shields.io/badge/Motores-yt--dlp%20%2B%20gallery--dl%20%2B%20FFmpeg-F43F5E?style=for-the-badge" alt="Engines" />
 </p>
 
+<p align="center">
+  <a href="https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip">
+    <img src="https://img.shields.io/badge/Descargar%20Ejecutable%20para%20Windows%20(.exe)-v1.0.0-E11D48?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Ejecutable Windows" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip"><strong>⬇️ Descarga directa (Windows x64 Portable .ZIP con .EXE)</strong></a> ·
+  <a href="https://github.com/Reingardo/descargador-universal-pc/releases/tag/v1.0.0">Ver notas del Release v1.0.0</a>
+</p>
+
 ---
 
 <p align="center">
@@ -81,7 +92,18 @@
 
 ## Instalación y uso
 
-### 1. Clonar el repositorio
+### Opción A — Descarga directa del ejecutable (sin instalar Python)
+
+1. Descarga el archivo portable desde el enlace directo:
+   - **[Descargar Descargador-Universal-PC-v1.0.0-Windows-x64.zip](https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip)**
+2. Descomprime el `.zip` en la carpeta que prefieras.
+3. Haz doble clic en **`Descargador Universal PC.exe`**.
+
+*(Si Windows SmartScreen muestra un aviso por ser un ejecutable sin firma comercial, haz clic en **Más información → Ejecutar de todas formas**. Si tu PC tiene Windows Smart App Control estricto activado, usa la Opción B con Python.)*
+
+### Opción B — Ejecutar desde código fuente (Python)
+
+#### 1. Clonar el repositorio
 
 ```powershell
 git clone https://github.com/Reingardo/descargador-universal-pc.git
