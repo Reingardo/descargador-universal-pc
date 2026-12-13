@@ -15,16 +15,18 @@
   <img src="https://img.shields.io/badge/Motores-yt--dlp%20%2B%20gallery--dl%20%2B%20FFmpeg-F43F5E?style=for-the-badge" alt="Engines" />
 </p>
 
+## ⬇️ Descarga directa
+
+Descarga el ejecutable portable para **Windows 10 / 11 (64-bit)** con todos los motores incluidos (`yt-dlp`, `gallery-dl` y `FFmpeg`), sin necesidad de instalar Python:
+
 <p align="center">
   <a href="https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip">
     <img src="https://img.shields.io/badge/Descargar%20Ejecutable%20para%20Windows%20(.exe)-v1.0.0-E11D48?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Ejecutable Windows" />
   </a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip"><strong>⬇️ Descarga directa (Windows x64 Portable .ZIP con .EXE)</strong></a> ·
-  <a href="https://github.com/Reingardo/descargador-universal-pc/releases/tag/v1.0.0">Ver notas del Release v1.0.0</a>
-</p>
+- **Link directo**: [Descargar Descargador-Universal-PC-v1.0.0-Windows-x64.zip](https://github.com/Reingardo/descargador-universal-pc/releases/latest/download/Descargador-Universal-PC-v1.0.0-Windows-x64.zip)
+- **Página del Release**: [Ver Release v1.0.0](https://github.com/Reingardo/descargador-universal-pc/releases/tag/v1.0.0)
 
 ---
 
