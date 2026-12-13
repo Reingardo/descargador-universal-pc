@@ -43,6 +43,7 @@
 - **Sesión sin preguntas**: toma automáticamente la sesión de tu navegador (Edge, Chrome, Brave, Firefox); si se requiere inicio de sesión, abre una ventana integrada y continúa automáticamente al cerrarla.
 - **Pegado y análisis rápidos**: al pegar uno o varios enlaces se detecta la plataforma y se analiza automáticamente, con filtro por tipo (`video`, `audio`, `imagen`, `documento`, `iframe`).
 - **Motores actualizables**: actualiza `yt-dlp` y `gallery-dl` directamente desde la aplicación sin reinstalarla.
+- **Idiomas y temas personalizables (⚙)**: cambia al instante entre **6 idiomas** (Español, English, Português, Français, Deutsch, Italiano) y **6 temas visuales** (*Cosmic Crimson*, *Ocean Cyan*, *Emerald Neon*, *Royal Purple*, *Sunset Amber* y *Light Frost* claro).
 
 ---
 
@@ -61,6 +62,11 @@
 ### Configuración y actualización de motores (`yt-dlp`, `gallery-dl`, `FFmpeg`)
 <p align="center">
   <img src="docs/screenshots/03-motores-configuracion.png" alt="Motores actualizables y configuración" width="100%" />
+</p>
+
+### Preferencias de idioma y temas visuales (⚙)
+<p align="center">
+  <img src="docs/screenshots/05-preferencias-idioma-temas.png" alt="Selector de idioma y 6 temas visuales" width="70%" />
 </p>
 
 ---
